@@ -589,7 +589,10 @@ public class RewriteValve extends ValveBase {
                     request.getCoyoteRequest().requestURI().toChars();
                     // Decoded and normalized URI
                     // Rewriting may have denormalized the URL
-                    urlStringRewriteEncoded = RequestUtil.normalize(urlStringRewriteEncoded);
+                    // Normalize expects decoded input, so decode first
+                    String urlStringDecoded = URLDecoder.decode(urlStringRewriteEncoded,
+                            uriEncoding == null ? "ISO-8859-1" : uriEncoding);
+                    urlStringDecoded = RequestUtil.normalize(urlStringDecoded);
                     request.getCoyoteRequest().decodedURI().setString(null);
                     chunk = request.getCoyoteRequest().decodedURI().getCharChunk();
                     chunk.recycle();
@@ -597,9 +600,7 @@ public class RewriteValve extends ValveBase {
                         // This is decoded and normalized
                         chunk.append(request.getServletContext().getContextPath());
                     }
-                    // Step 4. Apply the final decoding to the decoded URI
-                    chunk.append(URLDecoder.decode(urlStringRewriteEncoded,
-                            uriEncoding == null ? "ISO-8859-1" : uriEncoding));
+                    chunk.append(urlStringDecoded);
                     request.getCoyoteRequest().decodedURI().toChars();
                     // Set the new Query if there is one
                     if (queryStringRewriteEncoded != null) {
