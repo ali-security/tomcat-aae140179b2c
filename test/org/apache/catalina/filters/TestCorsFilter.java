@@ -68,6 +68,99 @@ public class TestCorsFilter {
     }
 
     /*
+     * Tests that the response to a simple CORS request indicates, via the Vary
+     * header, that it depends on the Origin of the request so that caches do
+     * not serve a response generated for one origin to another origin.
+     *
+     * @throws IOException
+     * @throws ServletException
+     */
+    @Test
+    public void testDoFilterSimpleVaryOrigin() throws IOException, ServletException {
+        String[] origins = new String[] { TesterFilterConfigs.HTTPS_WWW_APACHE_ORG,
+                TesterFilterConfigs.HTTP_TOMCAT_APACHE_ORG };
+        for (String origin : origins) {
+            TesterHttpServletRequest request = new TesterHttpServletRequest();
+            request.setHeader(CorsFilter.REQUEST_HEADER_ORIGIN, origin);
+            request.setMethod("GET");
+            TesterHttpServletResponse response = new TesterHttpServletResponse();
+
+            CorsFilter corsFilter = new CorsFilter();
+            corsFilter.init(TesterFilterConfigs.getSpecificOriginFilterConfig());
+            corsFilter.doFilter(request, response, filterChain);
+
+            Assert.assertEquals(origin, response.getHeader(
+                    CorsFilter.RESPONSE_HEADER_ACCESS_CONTROL_ALLOW_ORIGIN));
+            Assert.assertEquals(CorsFilter.REQUEST_HEADER_ORIGIN,
+                    response.getHeader(CorsFilter.REQUEST_HEADER_VARY));
+            Assert.assertEquals("Vary", CorsFilter.REQUEST_HEADER_VARY);
+        }
+    }
+
+    /*
+     * Tests that the response to a pre-flight request indicates, via the Vary
+     * header, that it depends on the Origin and on the requested method and
+     * headers.
+     *
+     * @throws IOException
+     * @throws ServletException
+     */
+    @Test
+    public void testDoFilterPreflightVary() throws IOException, ServletException {
+        TesterHttpServletRequest request = new TesterHttpServletRequest();
+        request.setHeader(CorsFilter.REQUEST_HEADER_ORIGIN,
+                TesterFilterConfigs.HTTPS_WWW_APACHE_ORG);
+        request.setHeader(
+                CorsFilter.REQUEST_HEADER_ACCESS_CONTROL_REQUEST_METHOD, "PUT");
+        request.setHeader(
+                CorsFilter.REQUEST_HEADER_ACCESS_CONTROL_REQUEST_HEADERS,
+                "Content-Type");
+        request.setMethod("OPTIONS");
+        TesterHttpServletResponse response = new TesterHttpServletResponse();
+
+        CorsFilter corsFilter = new CorsFilter();
+        corsFilter.init(TesterFilterConfigs.getSpecificOriginFilterConfig());
+        corsFilter.doFilter(request, response, filterChain);
+
+        Assert.assertEquals(CorsFilter.REQUEST_HEADER_ORIGIN + "," +
+                CorsFilter.REQUEST_HEADER_ACCESS_CONTROL_REQUEST_METHOD + "," +
+                CorsFilter.REQUEST_HEADER_ACCESS_CONTROL_REQUEST_HEADERS,
+                response.getHeader(CorsFilter.REQUEST_HEADER_VARY));
+    }
+
+    /*
+     * Tests that a non-CORS response from a filter that only allows specific
+     * origins indicates, via the Vary header, that it depends on the Origin,
+     * and that it does not when any origin is allowed.
+     *
+     * @throws IOException
+     * @throws ServletException
+     */
+    @Test
+    public void testDoFilterNotCORSVary() throws IOException, ServletException {
+        TesterHttpServletRequest request = new TesterHttpServletRequest();
+        request.setMethod("GET");
+        TesterHttpServletResponse response = new TesterHttpServletResponse();
+
+        CorsFilter corsFilter = new CorsFilter();
+        corsFilter.init(TesterFilterConfigs.getSpecificOriginFilterConfig());
+        corsFilter.doFilter(request, response, filterChain);
+
+        Assert.assertEquals(CorsFilter.REQUEST_HEADER_ORIGIN,
+                response.getHeader(CorsFilter.REQUEST_HEADER_VARY));
+
+        request = new TesterHttpServletRequest();
+        request.setMethod("GET");
+        response = new TesterHttpServletResponse();
+
+        corsFilter = new CorsFilter();
+        corsFilter.init(TesterFilterConfigs.getDefaultFilterConfig());
+        corsFilter.doFilter(request, response, filterChain);
+
+        Assert.assertNull(response.getHeader(CorsFilter.REQUEST_HEADER_VARY));
+    }
+
+    /*
      * Tests if a POST request is treated as simple request.
      *
      * @See http://www.w3.org/TR/cors/#simple-method

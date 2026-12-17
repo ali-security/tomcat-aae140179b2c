@@ -286,6 +286,10 @@ public class CorsFilter implements Filter {
                     exposedHeadersString);
         }
 
+        // Indicate the response depends on the origin
+        response.addHeader(CorsFilter.REQUEST_HEADER_VARY,
+                CorsFilter.REQUEST_HEADER_ORIGIN);
+
         // Forward the request down the filter chain.
         filterChain.doFilter(request, response);
     }
@@ -397,6 +401,13 @@ public class CorsFilter implements Filter {
                     join(allowedHttpHeaders, ","));
         }
 
+        // Indicate the response depends on the origin and on the requested
+        // method and headers
+        response.addHeader(CorsFilter.REQUEST_HEADER_VARY,
+                CorsFilter.REQUEST_HEADER_ORIGIN + "," +
+                CorsFilter.REQUEST_HEADER_ACCESS_CONTROL_REQUEST_METHOD + "," +
+                CorsFilter.REQUEST_HEADER_ACCESS_CONTROL_REQUEST_HEADERS);
+
         // Do not forward the request down the filter chain.
     }
 
@@ -415,6 +426,13 @@ public class CorsFilter implements Filter {
     private void handleNonCORS(final HttpServletRequest request,
             final HttpServletResponse response, final FilterChain filterChain)
             throws IOException, ServletException {
+        if (!anyOriginAllowed) {
+            // If only specific origins are allowed, the response will vary by
+            // origin
+            response.addHeader(CorsFilter.REQUEST_HEADER_VARY,
+                    CorsFilter.REQUEST_HEADER_ORIGIN);
+        }
+
         // Let request pass.
         filterChain.doFilter(request, response);
     }
@@ -981,6 +999,13 @@ public class CorsFilter implements Filter {
             "Access-Control-Allow-Headers";
 
     // -------------------------------------------------- CORS Request Headers
+
+    /**
+     * The Vary header indicates allows disabling proxy caching by indicating
+     * the the response depends on the origin.
+     */
+    public static final String REQUEST_HEADER_VARY = "Vary";
+
     /**
      * The Origin header indicates where the cross-origin request or preflight
      * request originates from.
